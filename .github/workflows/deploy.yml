@@ -1,27 +1,61 @@
-name: Deploy
+name: Deploy to Cloudflare
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      verify_public:
+        description: "Check the public domains after upload (disable only before initial route association)"
+        default: true
+        type: boolean
+      verify_only:
+        description: "Verify the public sites without replacing the current Worker contents"
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Use Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
         with:
-          node-version: 18
-          cache: 'npm'
-      - name: Install dependencies and build
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+          cache: npm
+      - name: Build and test the existing standalone application
         run: |
-          npm install
+          npm ci --no-audit --no-fund
+          npm run test:unit
+          npm run sanity
           npm run build
-      - name: Setup SSH
-        uses: webfactory/ssh-agent@v0.8.0
-        with:
-          ssh-private-key: ${{ secrets.DEPLOYMENT_SSH_KEY }}
-      - name: Deploy
+      - name: Stage and validate production assets
+        run: python3 scripts/build-cloudflare-canary.py
+      - name: Validate Wrangler configuration
         run: |
-          scp -o StrictHostKeyChecking=no dist/pedigree_analyzer.html numbertarget@merah.cassia.ifost.org.au:/var/www/vhosts/genes.arithmetic.guru/htdocs/index.html
+          npx --yes wrangler@4.177.0 deploy --dry-run --config cloudflare/production.toml
+      - name: Publish to the approved Workers with dashboard-managed routes
+        if: github.event_name == 'push' || !inputs.verify_only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKERS_SUBDOMAIN: ifost
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx --yes wrangler@4.177.0 deploy --config cloudflare/production.toml
+      - name: Verify the production entry points
+        if: github.event_name == 'push' || inputs.verify_public || inputs.verify_only
+        run: |
+          python3 scripts/verify-cloudflare.py dist/cloudflare https://genes.arithmetic.guru --allow-insights

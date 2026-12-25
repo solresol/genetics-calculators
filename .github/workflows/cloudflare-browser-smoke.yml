@@ -1,0 +1,24 @@
+name: Production browser smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.24.0"
+      - name: Install pinned test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-smoke" --no-audit --no-fund playwright@1.57.0
+          "$RUNNER_TEMP/browser-smoke/node_modules/.bin/playwright" install chromium --with-deps
+      - name: Exercise production entry points with fictional inputs
+        env:
+          NODE_PATH: ${{ runner.temp }}/browser-smoke/node_modules
+        run: node scripts/browser-smoke.cjs production

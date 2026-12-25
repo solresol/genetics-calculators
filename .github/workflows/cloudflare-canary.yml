@@ -1,14 +1,9 @@
-name: Cloudflare static canary (manual)
+name: Cloudflare staging validation
 
 on:
   push:
     branches: [cloudflare-static-canary-prep]
   workflow_dispatch:
-    inputs:
-      deploy:
-        description: "Deploy the public canary copy to workers.dev (not production DNS)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -32,18 +27,3 @@ jobs:
         run: python3 scripts/build-cloudflare-canary.py --canary
       - name: Validate Wrangler configuration without deploying
         run: npx --yes wrangler@4.177.0 deploy --dry-run --config cloudflare/canary.toml
-      - name: Publish only the explicitly named canary Worker
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_WORKERS_SUBDOMAIN: ifost
-          WRANGLER_SEND_METRICS: "false"
-        run: |
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npx --yes wrangler@4.177.0 deploy --config cloudflare/canary.toml
-      - name: Verify published canary assets and routes
-        if: github.event_name == 'workflow_dispatch' && inputs.deploy
-        run: |
-          python3 scripts/verify-cloudflare.py dist/cloudflare https://genetics-calculators-canary.ifost.workers.dev --canary

@@ -487,3 +487,7 @@ See LICENSE file for details.
 **Clinical genetic counseling must be performed by certified genetic counselors** using validated tools and current medical literature. Do not use this application for clinical decision-making.
 
 Carrier frequency data is approximate and based on published population studies. Individual ancestry, consanguinity, and specific mutations may significantly affect actual risk.
+
+## Hosting
+
+The public calculator is built and deployed via GitHub Actions to Cloudflare Workers Static Assets. See [the deployment notes](cloudflare/CANARY.md).
