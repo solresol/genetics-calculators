@@ -17,7 +17,7 @@ npm run test:unit
 npm run sanity
 npm run build
 python3 scripts/build-cloudflare-canary.py
-npx --yes wrangler@4.59.0 deploy --dry-run --config cloudflare/canary.toml
+npx --yes wrangler@4.135.0 deploy --dry-run --config cloudflare/canary.toml
 ```
 
 The generated dist/cloudflare directory is ignored; remove only that generated

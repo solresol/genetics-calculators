@@ -1,6 +1,8 @@
 name: Cloudflare static canary (manual)
 
 on:
+  push:
+    branches: [cloudflare-static-canary-prep]
   workflow_dispatch:
     inputs:
       deploy:
@@ -18,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24.24.0"
           cache: npm
       - name: Build and test the existing standalone application
         run: |
@@ -27,15 +29,19 @@ jobs:
           npm run sanity
           npm run build
       - name: Stage and validate public assets
-        run: python3 scripts/build-cloudflare-canary.py
+        run: python3 scripts/build-cloudflare-canary.py --canary
       - name: Validate Wrangler configuration without deploying
-        run: npx --yes wrangler@4.59.0 deploy --dry-run --config cloudflare/canary.toml
+        run: npx --yes wrangler@4.135.0 deploy --dry-run --config cloudflare/canary.toml
       - name: Publish only the explicitly named canary Worker
-        if: inputs.deploy
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npx --yes wrangler@4.59.0 deploy --config cloudflare/canary.toml
+          npx --yes wrangler@4.135.0 deploy --config cloudflare/canary.toml
+      - name: Verify published canary assets and routes
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy
+        run: |
+          python3 scripts/verify-cloudflare.py dist/cloudflare https://genetics-calculators-canary.ifost.workers.dev --canary

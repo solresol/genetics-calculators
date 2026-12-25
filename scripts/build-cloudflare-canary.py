@@ -2,6 +2,7 @@
 """Stage exactly the public standalone educational genetics calculator."""
 from pathlib import Path
 import json
+import sys
 import shutil
 import subprocess
 
@@ -23,3 +24,6 @@ if {p.name for p in files} != {"index.html", "build.json"}:
 if any(p.stat().st_size > 25 * 1024**2 for p in files):
     raise SystemExit("Cloudflare Workers Free asset limit exceeded")
 print(f"{len(files)} assets; {sum(p.stat().st_size for p in files):,} bytes; largest {max(p.stat().st_size for p in files):,} bytes")
+
+if "--canary" in sys.argv:
+    (dest / "_headers").write_text("/*\n  X-Robots-Tag: noindex\n", encoding="utf-8")
