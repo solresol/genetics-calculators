@@ -44,8 +44,12 @@ for i in range(6):
         check_all()
         print(f"{base}: {len(checks)} asset/entry point checks, MIME, crawl policy and 404 matched")
         break
-    except urllib.error.HTTPError:
-        raise
+    except urllib.error.HTTPError as exc:
+        # A newly deployed asset may briefly return 404 before edge propagation.
+        # No retry for authentication, access or any unexpected HTTP error.
+        if exc.code != 404 or i == 5:
+            raise
+        time.sleep(10)
     except AssertionError:
         if i == 5:
             raise
