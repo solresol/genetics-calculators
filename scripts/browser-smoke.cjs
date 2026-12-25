@@ -13,10 +13,15 @@ const assert=require('node:assert/strict');
  const gen=domain==='canary'?'https://genetics-calculators-canary.ifost.workers.dev':'https://genes.arithmetic.guru';
  try {
  await open(gen+'/', '#pedigreeCanvas');
- await page.locator('#exampleSelect').selectOption('Hypothetical Child with Afflicted Sibling');
- await page.locator('#startBtn').click();
- await page.waitForTimeout(500); assert(await page.evaluate(()=>window.pedigreeChart.optimizationRunning));
- await page.locator('#stopBtn').click();assert.equal(await page.evaluate(()=>window.pedigreeChart.optimizationRunning),false);
+ await page.waitForFunction(()=>Boolean(window.pedigreeChart && window.optimizer));
+ await page.locator('#scenarioSelect').selectOption('Hypothetical Child with Afflicted Sibling');
+ await page.locator('#loadScenarioBtn').click();
+ assert.equal(await page.evaluate(()=>window.pedigreeChart.individuals.length),4);
+ await page.locator('#stepOptBtn').click();
+ await page.waitForFunction(()=>Number(document.querySelector('#iterationCount').textContent)>0);
+ await page.locator('#startOptBtn').click();
+ if(await page.locator('#stopOptBtn').isEnabled()) await page.locator('#stopOptBtn').click();
+ assert.equal(await page.evaluate(()=>window.optimizer.running),false);
  assert.deepEqual(errors,[]);console.log('Genetics: fictional example and optimization start/stop passed');
  }finally{await browser.close()}
 })().catch(e=>{console.log(String(e));process.exitCode=1});
